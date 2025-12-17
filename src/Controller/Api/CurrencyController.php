@@ -19,9 +19,10 @@ class CurrencyController extends AbstractController
     private CurrencyConverterService $converterService;
 
     public function __construct(
-        CurrencyRepository $currencyRepository,
+        CurrencyRepository       $currencyRepository,
         CurrencyConverterService $converterService,
-    ) {
+    )
+    {
         $this->currencyRepository = $currencyRepository;
         $this->converterService = $converterService;
     }
@@ -72,4 +73,3 @@ class CurrencyController extends AbstractController
         }
     }
 }
-

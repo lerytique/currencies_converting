@@ -125,4 +125,3 @@ class Currency
         return $this->exchangeRatesAsTarget;
     }
 }
-

@@ -28,4 +28,3 @@ class CurrencyUpdateDTO
         return $this->name !== null || $this->symbol !== null || $this->isActive !== null;
     }
 }
-

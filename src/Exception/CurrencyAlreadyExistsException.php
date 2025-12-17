@@ -11,4 +11,3 @@ class CurrencyAlreadyExistsException extends RuntimeException
         parent::__construct(sprintf("Currency with code '%s' already exists", $code));
     }
 }
-

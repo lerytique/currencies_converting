@@ -11,4 +11,3 @@ class CurrencyNotFoundException extends RuntimeException
         parent::__construct(sprintf('Currency with id %d not found', $id));
     }
 }
-

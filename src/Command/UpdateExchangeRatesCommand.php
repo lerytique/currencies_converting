@@ -65,4 +65,3 @@ class UpdateExchangeRatesCommand extends Command
         }
     }
 }
-

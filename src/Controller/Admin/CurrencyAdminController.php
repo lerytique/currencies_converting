@@ -9,6 +9,7 @@ use App\Exception\CurrencyNotFoundException;
 use App\Service\Currency\CurrencyService;
 use App\Service\CurrencyApiService;
 use App\Trait\ValidationTrait;
+use Exception;
 use GuzzleHttp\Exception\GuzzleException;
 use InvalidArgumentException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -22,11 +23,13 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 class CurrencyAdminController extends AbstractController
 {
     use ValidationTrait;
+
     public function __construct(
-        private readonly CurrencyService $currencyService,
+        private readonly CurrencyService    $currencyService,
         private readonly CurrencyApiService $currencyApiService,
         private readonly ValidatorInterface $validator
-    ) {
+    )
+    {
     }
 
     #[Route('', name: 'list', methods: ['GET'])]
@@ -113,7 +116,7 @@ class CurrencyAdminController extends AbstractController
     public function search(Request $request): JsonResponse
     {
         $query = $request->query->get('q', '');
-        $limit = (int) $request->query->get('limit', 20);
+        $limit = (int)$request->query->get('limit', 20);
 
         try {
             $results = $this->currencyApiService->searchCurrencies($query, $limit);
@@ -129,7 +132,7 @@ class CurrencyAdminController extends AbstractController
                 'error' => 'Failed to search currencies: ' . $e->getMessage(),
                 'query' => $query,
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             return $this->json([
                 'success' => false,
                 'error' => 'Failed to search currencies: ' . $e->getMessage(),

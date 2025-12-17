@@ -12,11 +12,12 @@ readonly class ExchangeRateService
 {
     public function __construct(
         private ExchangeRateRepository $exchangeRateRepository
-    ) {
+    )
+    {
     }
 
     /**
-     * Получить курсы валют на указанную дату
+     * Получить курсы валют на указанную дату.
      */
     public function getExchangeRatesByDate(DateTimeInterface $date): ExchangeRateListDTO
     {
@@ -27,11 +28,10 @@ readonly class ExchangeRateService
     }
 
     /**
-     * Получить курсы валют на текущую дату
+     * Получить курсы валют на текущую дату.
      */
     public function getCurrentExchangeRates(): ExchangeRateListDTO
     {
         return $this->getExchangeRatesByDate(new DateTime());
     }
 }
-

@@ -18,7 +18,8 @@ readonly class CurrencyService
     public function __construct(
         private CurrencyRepository $currencyRepository,
         private ValidatorInterface $validator
-    ) {
+    )
+    {
     }
 
     /**
@@ -112,4 +113,3 @@ readonly class CurrencyService
         $this->currencyRepository->flush();
     }
 }
-

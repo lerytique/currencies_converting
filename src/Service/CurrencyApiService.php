@@ -25,17 +25,17 @@ class CurrencyApiService
     private string $baseUrl;
     private ?array $cachedCurrencies = null;
     private ?int $cacheTimestamp = null;
-    private const CACHE_TTL = 3600; // 1 час
+    private const CACHE_TTL = 3600;
 
     public function __construct(
-        string $apiKey,
-        string $baseUrl,
-        CurrencyRepository $currencyRepository,
+        string                 $apiKey,
+        string                 $baseUrl,
+        CurrencyRepository     $currencyRepository,
         ExchangeRateRepository $exchangeRateRepository,
-        ?LoggerInterface $logger = null
-    ) {
+        ?LoggerInterface       $logger = null
+    )
+    {
         $this->apiKey = $apiKey;
-        // Сохраняем base URL для формирования полных URL
         $this->baseUrl = rtrim($baseUrl, '/');
         $this->httpClient = new Client([
             'timeout' => 30,
@@ -47,13 +47,12 @@ class CurrencyApiService
 
     /**
      * Получить список доступных валют из API (с кэшированием).
-     * @param bool $forceRefresh Принудительно обновить кэш
+     * @param bool $forceRefresh Принудительно обновить кэш.
      * @return array
      * @throws GuzzleException
      */
     public function fetchAvailableCurrencies(bool $forceRefresh = false): array
     {
-        // Используем кэш, если он еще актуален
         if (!$forceRefresh && $this->cachedCurrencies !== null && $this->cacheTimestamp !== null) {
             $age = time() - $this->cacheTimestamp;
             if ($age < self::CACHE_TTL) {
@@ -70,7 +69,6 @@ class CurrencyApiService
                 throw new RuntimeException('Invalid API response format');
             }
 
-            // Сохраняем в кэш
             $this->cachedCurrencies = $data['data'];
             $this->cacheTimestamp = time();
 
@@ -87,21 +85,20 @@ class CurrencyApiService
      * @param int $limit Максимальное количество результатов
      * @return array Массив найденных валют в формате ['code' => 'USD', 'name' => 'United States Dollar', 'symbol' => '$']
      * @throws GuzzleException
+     * @throws Exception
      */
     public function searchCurrencies(string $query, int $limit = 20): array
     {
         $query = trim($query);
-        
-        // Если запрос пустой, возвращаем пустой массив
+
         if (empty($query)) {
             return [];
         }
 
         try {
             $allCurrencies = $this->fetchAvailableCurrencies();
-            
-            // Проверяем, что получили данные
-            if (empty($allCurrencies) || !is_array($allCurrencies)) {
+
+            if (empty($allCurrencies)) {
                 $this->logError('No currencies available from API', [
                     'query' => $query,
                     'currenciesType' => gettype($allCurrencies),
@@ -110,47 +107,39 @@ class CurrencyApiService
             }
 
             $queryUpper = strtoupper($query);
-            $results = [];
             $exactMatches = [];
             $partialMatches = [];
 
             foreach ($allCurrencies as $code => $currencyData) {
-                // Пропускаем некорректные записи
                 if (empty($code)) {
                     continue;
                 }
 
-                // API возвращает либо строку (название), либо массив с данными
                 $name = is_array($currencyData) ? ($currencyData['name'] ?? '') : (string)$currencyData;
                 $symbol = is_array($currencyData) ? ($currencyData['symbol'] ?? ($currencyData['symbol_native'] ?? null)) : null;
-                
+
                 if (empty($name)) {
                     continue;
                 }
 
                 $codeUpper = strtoupper((string)$code);
                 $nameUpper = strtoupper((string)$name);
-                
-                // Используем symbol из API, если доступен, иначе берем из нашей функции
+
                 $currencySymbol = $symbol ?? $this->getCurrencySymbol((string)$code);
-                
-                // Приоритет: точное совпадение кода > начало кода > вхождение в код > вхождение в название
+
                 if ($codeUpper === $queryUpper) {
-                    // Точное совпадение кода - высший приоритет
                     $exactMatches[] = [
                         'code' => (string)$code,
                         'name' => (string)$name,
                         'symbol' => $currencySymbol,
                     ];
-                } elseif (strpos($codeUpper, $queryUpper) === 0) {
-                    // Код начинается с запроса
+                } elseif (str_starts_with($codeUpper, $queryUpper)) {
                     $exactMatches[] = [
                         'code' => (string)$code,
                         'name' => (string)$name,
                         'symbol' => $currencySymbol,
                     ];
-                } elseif (strpos($codeUpper, $queryUpper) !== false || strpos($nameUpper, $queryUpper) !== false) {
-                    // Вхождение в код или название
+                } elseif (str_contains($codeUpper, $queryUpper) || str_contains($nameUpper, $queryUpper)) {
                     $partialMatches[] = [
                         'code' => (string)$code,
                         'name' => (string)$name,
@@ -159,15 +148,14 @@ class CurrencyApiService
                 }
             }
 
-            // Объединяем результаты: сначала точные совпадения, потом частичные
             $results = array_merge($exactMatches, $partialMatches);
-            
+
             $this->logWarning('Currency search completed', [
                 'query' => $query,
                 'resultsCount' => count($results),
                 'totalCurrencies' => count($allCurrencies),
             ]);
-            
+
             return array_slice($results, 0, $limit);
         } catch (GuzzleException $e) {
             $this->logError('Failed to search currencies (GuzzleException)', [
@@ -176,7 +164,7 @@ class CurrencyApiService
                 'trace' => substr($e->getTraceAsString(), 0, 500),
             ]);
             throw $e;
-        } catch (\Exception $e) {
+        } catch (Exception $e) {
             $this->logError('Failed to search currencies (Exception)', [
                 'error' => $e->getMessage(),
                 'query' => $query,
@@ -196,10 +184,9 @@ class CurrencyApiService
     {
         $result = [];
         foreach ($currencies as $code => $currencyData) {
-            // API возвращает либо строку (название), либо массив с данными
             $name = is_array($currencyData) ? ($currencyData['name'] ?? '') : (string)$currencyData;
             $symbol = is_array($currencyData) ? ($currencyData['symbol'] ?? ($currencyData['symbol_native'] ?? null)) : null;
-            
+
             $result[] = [
                 'code' => (string)$code,
                 'name' => (string)$name,
@@ -216,7 +203,6 @@ class CurrencyApiService
      */
     private function getCurrencySymbol(string $code): ?string
     {
-        // Базовый список символов для популярных валют
         $symbols = [
             'USD' => '$',
             'EUR' => '€',
@@ -272,10 +258,11 @@ class CurrencyApiService
      * @throws GuzzleException
      */
     public function fetchExchangeRates(
-        string $baseCurrency,
-        ?array $targetCurrencies = null,
+        string             $baseCurrency,
+        ?array             $targetCurrencies = null,
         ?DateTimeInterface $date = null
-    ): array {
+    ): array
+    {
         try {
             $params = [
                 'base_currency' => strtoupper($baseCurrency),
@@ -285,17 +272,14 @@ class CurrencyApiService
                 $params['currencies'] = implode(',', array_map('strtoupper', $targetCurrencies));
             }
 
-            // Проверяем, является ли дата сегодняшней
             $today = new DateTime();
-            $today->setTime(0, 0, 0);
-            $isToday = false;
-            
+            $today->setTime(0, 0);
+
             if ($date !== null) {
                 $requestedDate = clone $date;
-                $requestedDate->setTime(0, 0, 0);
+                $requestedDate->setTime(0, 0);
                 $isToday = ($requestedDate->format('Y-m-d') === $today->format('Y-m-d'));
-                
-                // Для исторических данных добавляем параметр date
+
                 if (!$isToday) {
                     $params['date'] = $date->format('Y-m-d');
                 }
@@ -305,22 +289,20 @@ class CurrencyApiService
 
             $params['apikey'] = $this->apiKey;
 
-            // Для текущей даты (сегодня) используем /latest, для исторических - /historical
             $endpoint = $isToday ? '/latest' : '/historical';
             $url = $this->baseUrl . $endpoint;
-            
+
             $this->logWarning('Fetching exchange rates', [
                 'endpoint' => $endpoint,
                 'baseCurrency' => $baseCurrency,
                 'date' => $date ? $date->format('Y-m-d') : 'today',
                 'isToday' => $isToday,
             ]);
-            
+
             $response = $this->httpClient->get($url, ['query' => $params]);
             $responseBody = $response->getBody()->getContents();
             $data = json_decode($responseBody, true);
 
-            // Проверяем на ошибки API
             if (isset($data['message']) && isset($data['errors'])) {
                 $errorMsg = $data['message'] . ': ' . json_encode($data['errors']);
                 $this->logError('API validation error', [
@@ -331,22 +313,17 @@ class CurrencyApiService
                 throw new RuntimeException($errorMsg);
             }
 
-            // Для исторических данных структура: data[date][currency]
-            // Для текущих данных структура: data[currency]
             if (isset($data['data']) && is_array($data['data'])) {
                 if (!$isToday && $date !== null) {
-                    // Исторические данные: data[date][currency]
                     $dateKey = $date->format('Y-m-d');
                     if (isset($data['data'][$dateKey])) {
                         return $data['data'][$dateKey];
                     }
-                    // Если структура отличается, пытаемся получить данные напрямую
                     $this->logWarning('Historical data structure unexpected', [
                         'expectedDate' => $dateKey,
                         'availableKeys' => array_keys($data['data']),
                     ]);
                 }
-                // Текущие данные или формат без даты как ключа
                 return $data['data'];
             }
 
@@ -375,11 +352,9 @@ class CurrencyApiService
     public function updateExchangeRates(?DateTimeInterface $date = null): int
     {
         $date = $this->prepareDate($date);
-        
-        // Получаем список поддерживаемых валют из API
+
         $supportedCurrencies = $this->getSupportedCurrencyCodes();
-        
-        // Фильтруем валюты из БД, оставляя только те, что поддерживаются API
+
         $allCurrencies = $this->currencyRepository->findActive();
         $supportedCurrenciesFromDb = array_filter($allCurrencies, function (Currency $currency) use ($supportedCurrencies) {
             return in_array(strtoupper($currency->getCode()), $supportedCurrencies, true);
@@ -410,7 +385,6 @@ class CurrencyApiService
     {
         try {
             $availableCurrencies = $this->fetchAvailableCurrencies();
-            // API возвращает массив вида ['USD' => 'United States Dollar', ...]
             return array_keys($availableCurrencies);
         } catch (Exception $e) {
             $this->logError('Failed to fetch supported currencies, using empty list', [
@@ -421,18 +395,16 @@ class CurrencyApiService
     }
 
     /**
-     * Подготовить дату для обновления курсов
+     * Подготовить дату для обновления курсов.
      */
     private function prepareDate(?DateTimeInterface $date): DateTimeInterface
     {
         $resultDate = $date ?? new DateTime();
-        
-        // Нормализуем дату - убираем время для корректного сравнения
+
         $resultDate = DateTime::createFromFormat('Y-m-d', $resultDate->format('Y-m-d'));
         $today = new DateTime();
         $today = DateTime::createFromFormat('Y-m-d', $today->format('Y-m-d'));
-        
-        // Не используем будущие даты - API их не поддерживает
+
         if ($resultDate > $today) {
             $this->logWarning('Date is in the future, using today instead', [
                 'requestedDate' => $resultDate->format('Y-m-d'),
@@ -440,7 +412,7 @@ class CurrencyApiService
             ]);
             return $today;
         }
-        
+
         return $resultDate;
     }
 
@@ -454,11 +426,12 @@ class CurrencyApiService
      * @throws GuzzleException
      */
     private function updateRatesForBaseCurrency(
-        Currency $baseCurrency,
-        array $allCurrencies,
-        array $supportedCurrencyCodes,
+        Currency          $baseCurrency,
+        array             $allCurrencies,
+        array             $supportedCurrencyCodes,
         DateTimeInterface $date
-    ): int {
+    ): int
+    {
         try {
             $targetCodes = $this->getTargetCurrencyCodes($baseCurrency, $allCurrencies, $supportedCurrencyCodes);
             if (empty($targetCodes)) {
@@ -475,7 +448,7 @@ class CurrencyApiService
             ]);
 
             $rates = $this->fetchExchangeRates($baseCurrency->getCode(), $targetCodes, $date);
-            
+
             $this->logWarning('Rates fetched', [
                 'baseCurrency' => $baseCurrency->getCode(),
                 'ratesCount' => count($rates),
@@ -487,15 +460,14 @@ class CurrencyApiService
 
             return $updatedCount;
         } catch (RuntimeException $e) {
-            // Если валюта не поддерживается как базовая, пропускаем её
-            if (strpos($e->getMessage(), 'base currency is invalid') !== false) {
+            if (str_contains($e->getMessage(), 'base currency is invalid')) {
                 $this->logWarning('Currency not supported as base currency by API', [
                     'currency' => $baseCurrency->getCode(),
                     'error' => $e->getMessage(),
                 ]);
                 return 0;
             }
-            
+
             $this->logError('Failed to update rates for currency', [
                 'currency' => $baseCurrency->getCode(),
                 'error' => $e->getMessage(),
@@ -521,8 +493,7 @@ class CurrencyApiService
     private function getTargetCurrencyCodes(Currency $baseCurrency, array $allCurrencies, array $supportedCurrencyCodes): array
     {
         $targetCurrencies = array_filter($allCurrencies, function ($currency) use ($baseCurrency, $supportedCurrencyCodes) {
-            // Исключаем базовую валюту и проверяем, что валюта поддерживается API
-            return $currency->getId() !== $baseCurrency->getId() 
+            return $currency->getId() !== $baseCurrency->getId()
                 && in_array(strtoupper($currency->getCode()), $supportedCurrencyCodes, true);
         });
 
@@ -539,12 +510,13 @@ class CurrencyApiService
      * @return int Количество сохраненных курсов
      */
     private function saveExchangeRates(
-        Currency $baseCurrency,
-        array $rates,
+        Currency          $baseCurrency,
+        array             $rates,
         DateTimeInterface $date
-    ): int {
+    ): int
+    {
         $savedCount = 0;
-        
+
         if (empty($rates)) {
             $this->logWarning('No rates returned from API', [
                 'baseCurrency' => $baseCurrency->getCode(),
@@ -561,7 +533,6 @@ class CurrencyApiService
         ]);
 
         foreach ($rates as $targetCode => $rate) {
-            // Пропускаем неподдерживаемые валюты, которые API не вернул
             $targetCurrency = $this->currencyRepository->findByCode($targetCode);
             if (!$targetCurrency) {
                 $this->logWarning('Target currency not found in DB', [
@@ -592,14 +563,14 @@ class CurrencyApiService
      * @param DateTimeInterface $date Дата курса
      */
     private function createOrUpdateExchangeRate(
-        Currency $baseCurrency,
-        Currency $targetCurrency,
-        string $rate,
+        Currency          $baseCurrency,
+        Currency          $targetCurrency,
+        string            $rate,
         DateTimeInterface $date
-    ): void {
-        // Нормализуем дату для поиска и сохранения (убираем время)
+    ): void
+    {
         $normalizedDate = DateTime::createFromFormat('Y-m-d', $date->format('Y-m-d'));
-        
+
         $exchangeRate = $this->exchangeRateRepository->findByCurrenciesAndDate(
             $baseCurrency,
             $targetCurrency,
@@ -623,15 +594,15 @@ class CurrencyApiService
      * @return ExchangeRate
      */
     private function createNewExchangeRate(
-        Currency $baseCurrency,
-        Currency $targetCurrency,
+        Currency          $baseCurrency,
+        Currency          $targetCurrency,
         DateTimeInterface $date
-    ): ExchangeRate {
+    ): ExchangeRate
+    {
         $exchangeRate = new ExchangeRate();
         $exchangeRate->setBaseCurrency($baseCurrency);
         $exchangeRate->setTargetCurrency($targetCurrency);
-        
-        // Нормализуем дату - убираем время, оставляем только дату
+
         $normalizedDate = DateTime::createFromFormat('Y-m-d', $date->format('Y-m-d'));
         $exchangeRate->setDate($normalizedDate);
 

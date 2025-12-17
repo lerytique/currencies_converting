@@ -106,4 +106,3 @@ class ExchangeRate
         return $this;
     }
 }
-
