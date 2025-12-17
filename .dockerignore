@@ -1,0 +1,9 @@
+vendor/
+node_modules/
+var/
+.env.local
+.env.local.php
+.env.*.local
+.phpunit.result.cache
+.git/
+.gitignore

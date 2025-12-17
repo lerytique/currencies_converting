@@ -1,0 +1,20 @@
+parameters:
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/DependencyInjection/'
+            - '../src/Entity/'
+            - '../src/Kernel.php'
+
+    App\Service\CurrencyApiService:
+        public: true
+        arguments:
+            $apiKey: '%env(FREECURRENCYAPI_KEY)%'
+            $baseUrl: '%env(FREECURRENCYAPI_BASE_URL)%'
+
